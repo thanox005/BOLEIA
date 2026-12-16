@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Boleia</title>
+<style>
+  :root { --bg:#f4f5f7; --card:#fff; --texto:#1b1f24; --sec:#5b6470; --borda:#dfe3e8;
+          --azul:#1f5fbf; --verm:#c62828; --verde:#2e7d32; --amar:#b26a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background:var(--bg); color:var(--texto); padding-top: env(safe-area-inset-top, 0px);
+         padding-bottom: env(safe-area-inset-bottom, 0px); }
+  header { background:var(--card); border-bottom:1px solid var(--borda); padding:12px 16px;
+           display:flex; justify-content:space-between; align-items:center; }
+  h1 { font-size:18px; margin:0; font-weight:600; }
+  .sec { color:var(--sec); font-size:13px; }
+  main { max-width:420px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+  .card { background:var(--card); border:1px solid var(--borda); border-radius:12px; padding:14px; }
+  label { font-size:13px; color:var(--sec); display:block; margin-bottom:4px; }
+  input { width:100%; font-size:16px; padding:10px; border:1px solid var(--borda); border-radius:8px; }
+  button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--borda); background:var(--card); padding:10px 12px; }
+  button.primario { background:var(--azul); color:#fff; border-color:var(--azul); width:100%; font-size:16px; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .erro { color:var(--verm); font-size:13px; min-height:18px; }
+  #presenca { display:flex; flex-direction:column; gap:8px; }
+  .linha { display:flex; align-items:center; gap:10px; font-size:15px; }
+  .bolinha { width:10px; height:10px; border-radius:50%; background:var(--verde); }
+  .falando { margin-left:auto; color:var(--amar); font-size:13px; }
+  #falar { width:150px; height:150px; border-radius:50%; margin:6px auto; font-size:16px; font-weight:600;
+           background:var(--azul); color:#fff; border:none; display:flex; align-items:center; justify-content:center; }
+  #falar.gravando { background:var(--verm); }
+  #falar:disabled { background:#9aa3ad; }
+  .barra { height:6px; border-radius:3px; background:var(--borda); overflow:hidden; }
+  #barra { height:100%; width:0%; background:var(--azul); }
+  .alertas { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .alertas button { font-size:14px; padding:12px 8px; }
+  #mensagens { display:flex; flex-direction:column; gap:6px; max-height:220px; overflow:auto; }
+  .msg { font-size:14px; padding:8px 10px; background:#f0f4fa; border-radius:8px; }
+  .msg.alerta { background:#fdecea; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+
+<!-- CONFIGURAÇÃO: conferir antes de publicar -->
+<script>
+  const SUPABASE_URL = "https://lljnwpghjblksbpustny.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_KezPvYl7vzQKguQ7TjAW2A_D3KGoAkS";
+  const LIMITE_SEG = 60;
+</script>
+
+<header>
+  <h1>Boleia</h1>
+  <span class="sec" id="estado"></span>
+</header>
+
+<main>
+  <!-- Tela de entrada -->
+  <section id="tela-entrada" class="card hidden">
+    <label for="codigo">Código do grupo</label>
+    <input id="codigo" autocomplete="off" autocapitalize="characters">
+    <label for="apelido" style="margin-top:10px">Seu apelido</label>
+    <input id="apelido" maxlength="20" autocomplete="off">
+    <p class="erro" id="erro-entrada"></p>
+    <button class="primario" id="btn-entrar">Entrar</button>
+  </section>
+
+  <!-- Tela do grupo -->
+  <section id="tela-grupo" class="hidden" style="display:flex;flex-direction:column;gap:12px;">
+    <div class="card">
+      <div class="sec" style="margin-bottom:8px">Online agora</div>
+      <div id="presenca"></div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <p class="sec" id="aviso" style="margin:0;text-align:center;">Toque para falar. Limite de 1 minuto.</p>
+      <button id="falar" aria-label="Falar">Falar</button>
+      <div class="barra" style="width:100%"><div id="barra"></div></div>
+      <div class="sec" id="tempo">0:00 / 1:00</div>
+    </div>
+
+    <div class="card">
+      <div class="sec" style="margin-bottom:8px">Alertas rápidos</div>
+      <div class="alertas">
+        <button data-alerta="Acidente">Acidente</button>
+        <button data-alerta="Fiscalização">Fiscalização</button>
+        <button data-alerta="Trânsito parado">Trânsito parado</button>
+        <button data-alerta="Preciso de ajuda">Preciso de ajuda</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="sec" style="margin-bottom:8px">Últimas mensagens</div>
+      <div id="mensagens"></div>
+    </div>
+
+    <button id="sair" style="background:none;border:none;color:var(--sec);font-size:13px;">Sair do grupo</button>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, autoRefreshToken: true }
+});
+
+let usuario = null;        // { id, apelido }
+let grupoId = null;
+let canal = null;          // canal realtime
+let gravador = null;
+let pedacos = [];
+let timer = null;
+let segGravando = 0;
+let falanteAtual = null;   // apelido de quem está falando
+let minhaVezDeFalar = false;
+const fila = [];
+let tocando = false;
+
+const $ = id => document.getElementById(id);
+const mostrar = (id, sim) => $(id).classList.toggle('hidden', !sim);
+
+function beep() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    osc.frequency.value = 880;
+    osc.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch (e) {}
+}
+function alertarSomVibracao() {
+  beep();
+  if (navigator.vibrate) navigator.vibrate([300, 150, 300]);
+}
+
+function escapar(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML;
+}
+
+// ---------- Inicialização ----------
+async function iniciar() {
+  const { data: sessao } = await sb.auth.getSession();
+  if (!sessao.session) {
+    const { error } = await sb.auth.signInAnonymously();
+    if (error) { $('estado').textContent = 'Sem conexão'; return; }
+  }
+  const { data: { user } } = await sb.auth.getUser();
+  const apelido = localStorage.getItem('boleia_apelido');
+  const grupo = localStorage.getItem('boleia_grupo');
+
+  usuario = { id: user.id, apelido: apelido || '' };
+
+  if (apelido && grupo) {
+    grupoId = grupo;
+    entrarNoGrupo();
+  } else {
+    mostrar('tela-entrada', true);
+  }
+}
+
+// ---------- Entrada por código ----------
+$('btn-entrar').addEventListener('click', async () => {
+  $('erro-entrada').textContent = '';
+  const codigo = $('codigo').value.trim();
+  const apelido = $('apelido').value.trim();
+  if (codigo.length < 4) { $('erro-entrada').textContent = 'Digite o código do grupo.'; return; }
+  if (apelido.length < 2) { $('erro-entrada').textContent = 'Digite um apelido com pelo menos 2 letras.'; return; }
+
+  const { data, error } = await sb.rpc('entrar_grupo', { p_codigo: codigo, p_apelido: apelido });
+  if (error) { $('erro-entrada').textContent = 'Código não encontrado.'; return; }
+
+  usuario.apelido = apelido;
+  grupoId = data;
+  localStorage.setItem('boleia_apelido', apelido);
+  localStorage.setItem('boleia_grupo', grupoId);
+  mostrar('tela-entrada', false);
+  entrarNoGrupo();
+});
+
+$('sair').addEventListener('click', async () => {
+  localStorage.removeItem('boleia_grupo');
+  if (canal) await sb.removeChannel(canal);
+  location.reload();
+});
+
+// ---------- Canal realtime: presença, mensagens e bloqueio ----------
+async function entrarNoGrupo() {
+  mostrar('tela-grupo', true);
+  $('estado').textContent = usuario.apelido;
+  await carregarUltimasMensagens();
+
+  canal = sb.channel('grupo-' + grupoId, {
+    config: { presence: { key: usuario.id } }
+  });
+
+  canal
+    .on('presence', { event: 'sync' }, () => {
+      const estado = canal.presenceState();
+      const lista = Object.values(estado).map(p => p[0]);
+      desenharPresenca(lista);
+    })
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagens', filter: 'grupo_id=eq.' + grupoId },
+        payload => receberMensagem(payload.new))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'canais', filter: 'grupo_id=eq.' + grupoId },
+        payload => atualizarCanal(payload.new))
+    .subscribe(async status => {
+      if (status === 'SUBSCRIBED') {
+        await canal.track({ id: usuario.id, apelido: usuario.apelido });
+      }
+    });
+}
+
+function desenharPresenca(lista) {
+  const unicos = {};
+  lista.forEach(p => { unicos[p.id] = p; });
+  $('presenca').innerHTML = Object.values(unicos).map(p => {
+    const falando = falanteAtual && falanteAtual === p.apelido;
+    return `<div class="linha"><span class="bolinha"></span>${escapar(p.apelido)}` +
+           (falando ? '<span class="falando">Falando</span>' : '') + '</div>';
+  }).join('') || '<div class="sec">Ninguém online</div>';
+}
+
+function atualizarCanal(c) {
+  const ocupado = c && c.falante_id && c.expira_em && new Date(c.expira_em) > new Date();
+  if (ocupado && c.falante_id !== usuario.id) {
+    buscarApelido(c.falante_id).then(nome => {
+      falanteAtual = nome;
+      $('aviso').textContent = nome + ' está falando. Aguarde.';
+      $('falar').disabled = true;
+      desenharPresenca(Object.values(canal.presenceState()).map(p => p[0]));
+    });
+  } else if (!minhaVezDeFalar) {
+    falanteAtual = null;
+    $('aviso').textContent = 'Toque para falar. Limite de 1 minuto.';
+    $('falar').disabled = false;
+    desenharPresenca(Object.values(canal.presenceState()).map(p => p[0]));
+  }
+}
+
+async function buscarApelido(id) {
+  const { data } = await sb.from('usuarios').select('apelido').eq('id', id).single();
+  return data ? data.apelido : 'Alguém';
+}
+
+// ---------- Fala ----------
+$('falar').addEventListener('click', async () => {
+  if (!gravador || gravador.state === 'inactive') {
+    await iniciarFala();
+  } else {
+    pararFala();
+  }
+});
+
+async function iniciarFala() {
+  const { data: livre, error } = await sb.rpc('reservar_canal', { p_grupo: grupoId });
+  if (error || !livre) {
+    $('aviso').textContent = 'Canal ocupado. Aguarde.';
+    return;
+  }
+
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    await sb.rpc('liberar_canal', { p_grupo: grupoId });
+    $('aviso').textContent = 'Permita o uso do microfone.';
+    return;
+  }
+
+  minhaVezDeFalar = true;
+  pedacos = [];
+  const tipo = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'].find(t => MediaRecorder.isTypeSupported(t)) || '';
+  gravador = new MediaRecorder(stream, tipo ? { mimeType: tipo } : undefined);
+  gravador.ondataavailable = e => { if (e.data.size > 0) pedacos.push(e.data); };
+  gravador.onstop = () => finalizarFala(stream, tipo);
+  gravador.start();
+
+  $('falar').textContent = 'Encerrar';
+  $('falar').classList.add('gravando');
+  $('aviso').textContent = 'Gravando. Toque de novo para enviar.';
+  segGravando = 0;
+  timer = setInterval(() => {
+    segGravando++;
+    $('barra').style.width = (segGravando / LIMITE_SEG * 100) + '%';
+    $('tempo').textContent = `0:${String(segGravando).padStart(2, '0')} / 1:00`;
+    if (segGravando >= LIMITE_SEG) pararFala();
+  }, 1000);
+}
+
+function pararFala() {
+  clearInterval(timer);
+  if (gravador && gravador.state !== 'inactive') gravador.stop();
+}
+
+async function finalizarFala(stream, tipo) {
+  stream.getTracks().forEach(t => t.stop());
+  $('falar').textContent = 'Falar';
+  $('falar').classList.remove('gravando');
+  $('barra').style.width = '0%';
+  $('tempo').textContent = '0:00 / 1:00';
+  $('aviso').textContent = 'Enviando...';
+
+  const blob = new Blob(pedacos, { type: tipo || 'audio/webm' });
+  const extensao = (tipo || '').includes('mp4') ? 'mp4' : 'webm';
+  const caminho = `${grupoId}/${crypto.randomUUID()}.${extensao}`;
+
+  try {
+    if (blob.size > 0) {
+      const { error: erroUp } = await sb.storage.from('audios').upload(caminho, blob, { contentType: blob.type });
+      if (erroUp) throw erroUp;
+      const { error: erroMsg } = await sb.from('mensagens').insert({
+        grupo_id: grupoId,
+        autor_id: usuario.id,
+        tipo: 'voz',
+        audio_caminho: caminho,
+        duracao_seg: Math.min(segGravando, LIMITE_SEG)
+      });
+      if (erroMsg) throw erroMsg;
+    }
+    $('aviso').textContent = 'Áudio enviado ao grupo.';
+  } catch (e) {
+    $('aviso').textContent = 'Falha ao enviar. Tente de novo.';
+  } finally {
+    await sb.rpc('liberar_canal', { p_grupo: grupoId });
+    minhaVezDeFalar = false;
+    falanteAtual = null;
+  }
+}
+
+// ---------- Alertas ----------
+document.querySelectorAll('[data-alerta]').forEach(b => {
+  b.addEventListener('click', async () => {
+    const texto = b.dataset.alerta;
+    const { error } = await sb.from('mensagens').insert({
+      grupo_id: grupoId,
+      autor_id: usuario.id,
+      tipo: 'alerta',
+      alerta_texto: texto
+    });
+    $('aviso').textContent = error ? 'Falha ao enviar alerta.' : 'Alerta enviado: ' + texto;
+  });
+});
+
+// ---------- Receber mensagens ----------
+async function carregarUltimasMensagens() {
+  const { data } = await sb.from('mensagens')
+    .select('*').eq('grupo_id', grupoId).order('criado_em', { ascending: false }).limit(15);
+  (data || []).reverse().forEach(m => mostrarMensagem(m, false));
+}
+
+async function receberMensagem(m) {
+  if (m.autor_id === usuario.id) return;
+  const nome = await buscarApelido(m.autor_id);
+  if (m.tipo === 'alerta') {
+    mostrarMensagem({ ...m, nome }, true);
+    alertarSomVibracao();
+  } else {
+    mostrarMensagem({ ...m, nome }, true);
+    fila.push(m);
+    tocarFila();
+  }
+}
+
+function mostrarMensagem(m, novo) {
+  const nome = m.nome || '';
+  const texto = m.tipo === 'alerta' ? `ALERTA: ${m.alerta_texto}` : 'Áudio de voz';
+  const div = document.createElement('div');
+  div.className = 'msg' + (m.tipo === 'alerta' ? ' alerta' : '');
+  div.textContent = (nome ? nome + ': ' : '') + texto;
+  const caixa = $('mensagens');
+  caixa.prepend(div);
+}
+
+async function tocarFila() {
+  if (tocando || fila.length === 0) return;
+  tocando = true;
+  const m = fila.shift();
+  const { data, error } = await sb.storage.from('audios').createSignedUrl(m.audio_caminho, 300);
+  if (error || !data) { tocando = false; return tocarFila(); }
+  const audio = new Audio(data.signedUrl);
+  audio.onended = () => { tocando = false; tocarFila(); };
+  audio.onerror = () => { tocando = false; tocarFila(); };
+  audio.play().catch(() => { tocando = false; });
+}
+
+iniciar();
+</script>
+</body>
+</html>
