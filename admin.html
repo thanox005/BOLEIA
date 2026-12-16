@@ -199,6 +199,7 @@ async function abrirGrupo(id, nome, codigo) {
 
 let canalAdmin = null;
 let atualizaRanking = null;
+let onlineIds = new Set();
 
 // Assina o canal do grupo só para ler a presença. O admin não se anuncia.
 async function iniciarAoVivo(grupo) {
@@ -209,6 +210,8 @@ async function iniciarAoVivo(grupo) {
       const unicos = {};
       Object.values(estado).forEach(p => p.forEach(x => { if (x.id) unicos[x.id] = x; }));
       const lista = Object.values(unicos);
+      onlineIds = new Set(Object.keys(unicos));
+      carregarMembros();
       $('online').innerHTML = lista.map(p =>
         `<div class="linha"><span style="width:10px;height:10px;border-radius:50%;background:var(--verde)"></span>${escapar(p.apelido)}</div>`
       ).join('') || '<div class="sec">Ninguém online agora.</div>';
@@ -231,7 +234,7 @@ async function carregarMembros() {
   const { data } = await sb.rpc('admin_listar_membros', { p_grupo: grupoAberto });
   $('lista-membros').innerHTML = (data || []).map(m => `
     <div class="linha">
-      <div class="info">${escapar(m.apelido)} ${m.bloqueado ? '<span class="tag">bloqueado</span>' : ''}</div>
+      <div class="info"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;background:${onlineIds.has(m.usuario_id) ? 'var(--verde)' : '#b0b7c0'}"></span><strong>${escapar(m.apelido)}</strong> ${onlineIds.has(m.usuario_id) ? '<span class="sec">online</span>' : '<span class="sec">offline</span>'} ${m.bloqueado ? '<span class="tag">bloqueado</span>' : ''}</div>
       <div class="acoes">
         ${m.bloqueado
           ? `<button data-desbloquear="${m.usuario_id}">Desbloquear</button>`
