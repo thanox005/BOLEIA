@@ -15,7 +15,7 @@
            display:flex; justify-content:space-between; align-items:center; }
   h1 { font-size:18px; margin:0; font-weight:600; }
   .sec { color:var(--sec); font-size:13px; }
-  main { max-width:420px; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:12px; }
+  main { max-width:420px; margin:0 auto; padding:12px 12px 280px; display:flex; flex-direction:column; gap:12px; }
   .card { background:var(--card); border:1px solid var(--borda); border-radius:12px; padding:14px; }
   label { font-size:13px; color:var(--sec); display:block; margin-bottom:4px; }
   input { width:100%; font-size:16px; padding:10px; border:1px solid var(--borda); border-radius:8px; }
@@ -27,10 +27,16 @@
   .linha { display:flex; align-items:center; gap:10px; font-size:15px; }
   .bolinha { width:10px; height:10px; border-radius:50%; background:var(--verde); }
   .falando { margin-left:auto; color:var(--amar); font-size:13px; }
-  #falar { width:150px; height:150px; border-radius:50%; margin:6px auto; font-size:16px; font-weight:600;
-           background:var(--azul); color:#fff; border:none; display:flex; align-items:center; justify-content:center; }
+  #rodape { position:fixed; left:0; right:0; bottom:0; z-index:10; display:flex; justify-content:center;
+            padding:12px 16px calc(14px + env(safe-area-inset-bottom, 0px)); background:var(--bg);
+            border-top:1px solid var(--borda); }
+  #falar { width:200px; height:200px; border-radius:50%; font-size:24px; font-weight:700; letter-spacing:1px;
+           background:var(--azul); color:#fff; border:14px solid #3a3f46; cursor:pointer;
+           box-shadow:0 8px 0 #14171b; display:flex; align-items:center; justify-content:center;
+           touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  #falar:active { transform:translateY(6px); box-shadow:0 2px 0 #14171b; }
   #falar.gravando { background:var(--verm); }
-  #falar:disabled { background:#9aa3ad; }
+  #falar:disabled { background:#8a939d; border-color:#2e333a; box-shadow:0 8px 0 #14171b; }
   .barra { height:6px; border-radius:3px; background:var(--borda); overflow:hidden; }
   #barra { height:100%; width:0%; background:var(--azul); }
   .alertas { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -75,7 +81,6 @@
 
     <div class="card" style="display:flex;flex-direction:column;align-items:center;gap:10px;">
       <p class="sec" id="aviso" style="margin:0;text-align:center;">Toque para falar. Limite de 1 minuto.</p>
-      <button id="falar" aria-label="Falar">Falar</button>
       <div class="barra" style="width:100%"><div id="barra"></div></div>
       <div class="sec" id="tempo">0:00 / 1:00</div>
     </div>
@@ -98,6 +103,10 @@
     <button id="sair" style="background:none;border:none;color:var(--sec);font-size:13px;">Sair do grupo</button>
   </section>
 </main>
+
+<div id="rodape">
+  <button id="falar" aria-label="Falar">FALAR</button>
+</div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -279,7 +288,7 @@ async function iniciarFala() {
   gravador.onstop = () => finalizarFala(stream, tipo);
   gravador.start();
 
-  $('falar').textContent = 'Encerrar';
+  $('falar').textContent = 'ENCERRAR';
   $('falar').classList.add('gravando');
   $('aviso').textContent = 'Gravando. Toque de novo para enviar.';
   segGravando = 0;
@@ -298,7 +307,7 @@ function pararFala() {
 
 async function finalizarFala(stream, tipo) {
   stream.getTracks().forEach(t => t.stop());
-  $('falar').textContent = 'Falar';
+  $('falar').textContent = 'FALAR';
   $('falar').classList.remove('gravando');
   $('barra').style.width = '0%';
   $('tempo').textContent = '0:00 / 1:00';
