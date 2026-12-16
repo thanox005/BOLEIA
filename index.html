@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Boleia</title>
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1f5fbf">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Boleia">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <style>
   :root { --bg:#f4f5f7; --card:#fff; --texto:#1b1f24; --sec:#5b6470; --borda:#dfe3e8;
           --azul:#1f5fbf; --verm:#c62828; --verde:#2e7d32; --amar:#b26a00; }
@@ -394,6 +401,10 @@ async function tocarFila() {
   audio.onended = () => { tocando = false; tocarFila(); };
   audio.onerror = () => { tocando = false; tocarFila(); };
   audio.play().catch(() => { tocando = false; });
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js');
 }
 
 iniciar();
